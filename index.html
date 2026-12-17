@@ -2,39 +2,71 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#050608" />
+<meta name="description" content="The Last Train — a cinematic animated reel for a second anniversary." />
 <title>The Last Train — Cinematic Reel</title>
 <style>
-  :root { --bg:#050608; --panel:#141821; --text:#f3f1ec; --muted:#a8aab3; --accent:#f2c6a6; }
+  :root{
+    --bg:#050608; --stage-bg:#000; --canvas-bg:#0b0d12;
+    --panel:#141821; --panel-2:#171c27; --line:#2a3140; --line-soft:rgba(242,198,166,.16);
+    --text:#f3f1ec; --muted:#a8aab3; --warm:#d7c9b8; --accent:#f2c6a6; --accent-ink:#1a1410;
+    --font-display:"Didot","Bodoni MT","Playfair Display",Georgia,"Times New Roman",serif;
+    --font-ui:system-ui,-apple-system,"Segoe UI",sans-serif;
+    --radius:12px; --radius-lg:18px;
+    --shadow-stage:0 20px 60px rgba(0,0,0,.55);
+    --ease:cubic-bezier(.2,.6,.2,1); --dur:.18s;
+  }
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:#050608; color:var(--text); font-family: Georgia, "Times New Roman", serif; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font-family:var(--font-display); overflow-x:clip; }
   body { display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding:14px; gap:12px; }
   .wrap { width:min(100%, 430px); display:flex; flex-direction:column; gap:10px; }
-  .stage-shell { width:100%; aspect-ratio:9/16; background:#000; border-radius:18px; overflow:hidden; box-shadow:0 20px 60px rgba(0,0,0,.55); position:relative; }
-  canvas { width:100%; height:100%; display:block; background:#0b0d12; }
+  .masthead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding:2px 4px 0; }
+  .masthead h1 { margin:0; font-size:17px; font-weight:600; letter-spacing:.18em; text-transform:uppercase; }
+  .masthead p { margin:0; font-family:var(--font-ui); font-size:11px; color:var(--muted); letter-spacing:.04em; }
+  .stage-shell { width:100%; aspect-ratio:9/16; background:var(--stage-bg); border:1px solid var(--line-soft); border-radius:var(--radius-lg); overflow:hidden; box-shadow:var(--shadow-stage); position:relative; }
+  canvas { width:100%; height:100%; display:block; background:var(--canvas-bg); }
   .controls { display:flex; gap:8px; flex-wrap:wrap; }
-  button { appearance:none; border:1px solid #2a3140; background:#171c27; color:var(--text); padding:12px 14px; border-radius:12px; font-size:14px; font-family:system-ui,-apple-system,sans-serif; cursor:pointer; flex:1; min-width:120px; }
-  button.primary { background:#f2c6a6; color:#1a1410; border-color:#f2c6a6; font-weight:700; }
+  button { appearance:none; border:1px solid var(--line); background:var(--panel-2); color:var(--text); padding:12px 14px; border-radius:var(--radius); font-size:14px; font-family:var(--font-ui); cursor:pointer; flex:1; min-width:120px; transition:background-color var(--dur) var(--ease), border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; }
   button:active { transform:translateY(1px); }
   button[disabled] { opacity:.55; cursor:default; transform:none; }
-  .meta { font-family:system-ui,-apple-system,sans-serif; font-size:12px; color:var(--muted); line-height:1.5; padding:0 2px; }
-  .meta strong { color:#ddd7cf; }
-  .status { font-family:system-ui,-apple-system,sans-serif; font-size:12px; color:#d7c9b8; min-height:18px; padding:0 2px; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  .transport { display:flex; align-items:center; gap:10px; padding:0 2px; }
+  .transport input[type=range] { flex:1; accent-color:var(--accent); height:24px; margin:0; cursor:pointer; }
+  .timecode { font-family:var(--font-ui); font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; min-width:74px; text-align:right; }
+  .meta { font-family:var(--font-ui); font-size:12px; color:var(--muted); line-height:1.5; padding:0 2px; }
+  .meta strong { color:var(--warm); }
+  .status { font-family:var(--font-ui); font-size:12px; color:var(--warm); min-height:18px; padding:0 2px; }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+  @media (prefers-reduced-motion: reduce){
+    * { animation:none !important; transition:none !important; }
+  }
 </style>
 </head>
 <body>
   <div class="wrap">
+    <header class="masthead">
+      <h1>The Last Train</h1>
+      <p>A two-year anniversary reel</p>
+    </header>
     <div class="stage-shell">
-      <canvas id="c" width="1080" height="1920"></canvas>
+      <canvas id="c" width="1080" height="1920" role="img" aria-label="Animated cinematic reel: The Last Train"></canvas>
     </div>
     <div class="controls">
       <button id="playBtn" class="primary">▶ Play</button>
       <button id="restartBtn">↺ Restart</button>
       <button id="exportBtn">● Export video</button>
     </div>
-    <div class="status" id="status">Ready. Tap Play for the cinematic version.</div>
+    <div class="transport">
+      <input id="seek" type="range" min="0" max="42" step="0.1" value="0" aria-label="Seek through the reel" />
+      <span class="timecode" id="timecode">0:00 / 0:42</span>
+    </div>
+    <div class="status" id="status" aria-live="polite">Ready. Tap Play for the cinematic version.</div>
+    <div class="sr-only" id="captionLive" aria-live="polite"></div>
     <div class="meta">
-      <strong>The Last Train</strong> · 1080×1920 · cinematic 30fps · AI voice + synced subtitles.
+      <strong>1080×1920</strong> · cinematic 30fps · AI voice + synced subtitles.
       <br/>Tip: <strong>Export video</strong> saves a WebM (best in Chrome/Edge). On Android you can also screen-record full-screen.
     </div>
   </div>
@@ -49,6 +81,10 @@
   const restartBtn = document.getElementById('restartBtn');
   const exportBtn = document.getElementById('exportBtn');
   const statusEl = document.getElementById('status');
+  const seek = document.getElementById('seek');
+  const timecode = document.getElementById('timecode');
+  const captionLive = document.getElementById('captionLive');
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Timeline (seconds)
   const TOTAL = 42.0;
@@ -116,6 +152,7 @@
   let exporting=false, mediaRecorder=null, recordedChunks=[];
   let lastPerf=0;
   let camShake=0;
+  let lastCaption='';
 
   function timelineTime(){
     if(!vo.paused && !vo.ended && vo.currentTime>0) return vo.currentTime;
@@ -159,15 +196,17 @@
       x = lerp(0, 40, push);
       y = lerp(0, 20, push);
       // tension shake
-      if(t > 36.5 && t < CUT_TO_BLACK){
+      if(!reduceMotion && t > 36.5 && t < CUT_TO_BLACK){
         const s = (t-36.5);
         x += Math.sin(s*35)*1.5;
         y += Math.cos(s*28)*1.2;
       }
     }
     // tiny breathing
-    x += Math.sin(t*0.35)*4;
-    y += Math.cos(t*0.27)*3;
+    if(!reduceMotion){
+      x += Math.sin(t*0.35)*4;
+      y += Math.cos(t*0.27)*3;
+    }
     return {x,y,z,rot};
   }
 
@@ -223,6 +262,18 @@
     ctx.fillStyle='#000';
     ctx.fillRect(0,0,W,h);
     ctx.fillRect(0,H-h,W,h);
+  }
+
+  // short dip to black across scene cuts so hard edits land softly
+  const CUTS=[7.8,15.0,23.1,31.7];
+  function drawCuts(t){
+    for(const c of CUTS){
+      const d=Math.abs(t-c);
+      if(d<0.22){
+        ctx.save(); ctx.globalAlpha=(1-smooth(d/0.22))*0.85;
+        ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H); ctx.restore();
+      }
+    }
   }
 
   function roundRect(x,y,w,h,r,fill,stroke){
@@ -1303,12 +1354,22 @@
     if(t >= CUT_TO_BLACK){
       const k=smooth(clamp((t-CUT_TO_BLACK)/0.18,0,1));
       ctx.save(); ctx.globalAlpha=k; ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H); ctx.restore();
-      // tiny lingering title-safe end silence marker (none)
+      // end card
+      const a=smooth(clamp((t-CUT_TO_BLACK-0.6)/0.9,0,1));
+      if(a>0){
+        ctx.save(); ctx.globalAlpha=a; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillStyle='#f2e8dc'; ctx.font='500 46px Georgia, serif';
+        ctx.fillText('THE LAST TRAIN', W/2, H*0.46);
+        ctx.fillStyle='#f2c6a6'; ctx.font='500 28px Georgia, serif';
+        ctx.fillText('to be continued…', W/2, H*0.46+64);
+        ctx.restore();
+      }
     }
   }
 
   // --- Main render ---
   function renderFrame(t){
+    updateTransport(t);
     // hard reset transform
     ctx.setTransform(1,0,0,1,0,0);
     ctx.clearRect(0,0,W,H);
@@ -1325,6 +1386,8 @@
 
     endCamera();
 
+    drawCuts(t);
+
     // subtitles (screen space)
     if(t < CUT_TO_BLACK - 0.05){
       const s = getSubtitle(t);
@@ -1334,6 +1397,8 @@
         const fo=smooth(clamp((cue.end-t)/0.20,0,1));
         drawSubtitle(s.text, Math.min(fi,fo));
       }
+      const cap = s ? s.text.replace(/\n/g,' ') : '';
+      if(cap !== lastCaption){ lastCaption = cap; captionLive.textContent = cap; }
     }
 
     // cinematic letterbox (subtle)
@@ -1413,6 +1478,30 @@
   restartBtn.addEventListener('click', restart);
 
   vo.addEventListener('ended', ()=>{ if(playing){ lastPerf = performance.now(); } });
+
+  // --- Transport (seek + keyboard) ---
+  const fmt=(s)=>{ s=clamp(s,0,TOTAL); return `${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,'0')}`; };
+  let dragging=false;
+  function updateTransport(t){
+    if(!dragging) seek.value = t;
+    timecode.textContent = fmt(t)+' / '+fmt(TOTAL);
+  }
+  seek.addEventListener('input', ()=>{
+    pauseOffset = +seek.value; finished = false;
+    try{ vo.currentTime = pauseOffset; }catch(e){}
+    renderFrame(pauseOffset);
+  });
+  seek.addEventListener('pointerdown', ()=>{ dragging=true; });
+  seek.addEventListener('pointerup', ()=>{ dragging=false; });
+  seek.addEventListener('pointercancel', ()=>{ dragging=false; });
+
+  window.addEventListener('keydown', (e)=>{
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    const tag=e.target.tagName;
+    if(tag==='INPUT' || tag==='BUTTON' || tag==='TEXTAREA' || tag==='SELECT') return;
+    if(e.code==='Space'){ e.preventDefault(); if(playing) pause(); else play(); }
+    else if(e.key==='r' || e.key==='R'){ restart(); }
+  });
 
   // --- Export ---
   function pickMime(){
