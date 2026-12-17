@@ -3,62 +3,83 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#fff4f8">
+<meta name="theme-color" content="#fff8f6">
 <meta name="robots" content="noindex, nofollow, noarchive">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="ek chota sa locked corner of the internet, sirf humi k liye. — adi">
+<meta name="description" content="ek chota sa locked corner, sirf humi k liye, by adi">
 <title>for humi ♡</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%97%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='8' fill='%23ff5c9d'/%3E%3Ctext x='50' y='70' text-anchor='middle' font-size='60' fill='%23211e5c'%3E%E2%99%A1%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://api.fontshare.com">
+<link rel="preconnect" href="https://cdn.fontshare.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@700,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,500;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
 <style id="vaultStyle">
-*{box-sizing:border-box}
+:root{
+  --paper:#fff8f6; --paper-2:#ffe1ec; --print:#fffdfb;
+  --ink:#33307a; --ink-2:#46438c; --muted:#5e5a8a;
+  --accent:#ff5c9d; --accent-deep:#e83e85; --accent-ink:#211e5c;
+  --focus:#1d1952; --r:2px; --ease:cubic-bezier(.2,.7,.2,1);
+  --font-display:"Cabinet Grotesk","Arial Black","Helvetica Neue",sans-serif;
+  --font-body:"Literata",Georgia,"Times New Roman",serif;
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .20 0 0 0 0 .19 0 0 0 0 .48 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --dots-pink:radial-gradient(circle, var(--accent) 1.6px, transparent 1.9px);
+  --dots-ink:radial-gradient(circle, var(--ink) 1.4px, transparent 1.7px);
+}
+*,*::before,*::after{box-sizing:border-box}
 html,body{min-height:100%}
-body{margin:0;font-family:"Quicksand","Segoe UI",system-ui,-apple-system,sans-serif;color:#462b38;background:#fff7f9;background-image:radial-gradient(60% 38% at 14% 8%,rgba(255,196,216,.55),rgba(255,247,249,0) 70%),radial-gradient(52% 36% at 88% 20%,rgba(243,233,255,.7),rgba(255,247,249,0) 72%),radial-gradient(70% 42% at 50% 104%,rgba(255,225,236,.75),rgba(255,247,249,0) 72%);background-attachment:fixed}
+html{overflow-x:clip}
+body{margin:0;font-family:var(--font-body);font-size:17px;line-height:1.65;color:var(--ink);background-color:var(--paper);background-image:var(--grain);background-size:180px 180px;overflow-x:clip;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.vault{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:28px 18px}
-.vault-card{width:min(100%,390px);background:rgba(255,253,253,.94);border:1px solid #f4d3de;border-radius:28px;box-shadow:0 20px 50px rgba(180,90,125,.16);padding:34px 24px 26px;text-align:center}
-.vault-heart{width:64px;height:64px;margin:0 auto 10px;border-radius:50%;display:grid;place-items:center;font-family:"Caveat","Segoe Print",cursive;font-size:2.4rem;line-height:1;color:#fff;background:linear-gradient(135deg,#e78aad,#b84f7c);box-shadow:0 10px 24px rgba(184,79,124,.3)}
-.vault-kicker{margin:0 0 4px;font-family:"Caveat","Segoe Print",cursive;font-size:1.5rem;font-weight:600;color:#a63d69}
-.vault-title{margin:0 0 10px;font-family:"Caveat","Segoe Print",cursive;font-size:2.25rem;line-height:1.05;font-weight:700;color:#462b38}
-.vault-sub{margin:0 auto 22px;max-width:29ch;font-size:.95rem;line-height:1.55;color:#6d4e5d}
+.vault{position:relative;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:26px 18px;overflow:hidden}
+.vault::before{content:"";position:absolute;width:min(80vw,460px);aspect-ratio:1;border-radius:50%;background-image:var(--dots-pink);background-size:11px 11px;opacity:.5;top:-14%;right:-18%;pointer-events:none}
+.vault::after{content:"";position:absolute;width:min(64vw,340px);aspect-ratio:1;border-radius:50%;background-image:var(--dots-ink);background-size:12px 12px;opacity:.2;bottom:-16%;left:-16%;pointer-events:none}
+.vault-card{position:relative;z-index:1;width:min(100%,410px);background-color:var(--paper);background-image:var(--grain);background-size:180px 180px;border:2px solid var(--ink);border-radius:var(--r);box-shadow:8px 8px 0 var(--accent);padding:30px 22px 24px;text-align:center}
+.vault-top{display:flex;justify-content:space-between;gap:8px;padding-bottom:12px;margin-bottom:22px;border-bottom:1.5px solid var(--ink);font-family:var(--font-display);font-weight:700;font-size:.74rem;line-height:1.3;color:var(--ink-2);text-align:left}
+.vault-top span:last-child{text-align:right}
+.vault-heart{display:inline-grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border:2px solid var(--ink);border-radius:var(--r);background-color:var(--accent);color:var(--accent-ink);box-shadow:4px 4px 0 var(--ink);font-family:var(--font-display);font-size:2rem;font-weight:800;line-height:1}
+.vault-kicker{margin:0 0 6px;font-family:var(--font-display);font-weight:700;font-size:.82rem;line-height:1.2;color:var(--muted)}
+.vault-title{margin:0 0 10px;font-family:var(--font-display);font-weight:800;font-size:clamp(2.1rem,8vw,2.7rem);line-height:.98;letter-spacing:-.025em;color:var(--ink);overflow-wrap:break-word;text-wrap:balance}
+.vault-sub{margin:0 auto 22px;max-width:32ch;font-size:.98rem;line-height:1.65;color:var(--ink-2)}
 .vault form{display:flex;flex-direction:column;gap:10px}
-.vault input{width:100%;min-height:52px;border-radius:16px;border:1.5px solid #f4d3de;background:#fff;padding:12px 16px;font:inherit;font-size:1rem;color:#462b38;text-align:center;outline:none;transition:border-color .2s,box-shadow .2s}
-.vault input::placeholder{color:#b08a9b}
-.vault input:focus-visible{border-color:#b84f7c;box-shadow:0 0 0 4px rgba(184,79,124,.18)}
-.vault-btn{min-height:52px;border:0;border-radius:999px;padding:12px 22px;font:inherit;font-weight:700;font-size:1rem;color:#fff;background:linear-gradient(135deg,#b84f7c,#93305b);box-shadow:0 10px 24px rgba(184,79,124,.28);cursor:pointer;transition:transform .2s,box-shadow .2s,opacity .2s}
-.vault-btn:hover{transform:translateY(-2px)}
-.vault-btn:active{transform:translateY(1px) scale(.99)}
-.vault-btn:focus-visible{outline:3px solid #462b38;outline-offset:3px}
-.vault-btn:disabled{opacity:.65;cursor:wait;transform:none}
-.vault-status{min-height:1.4em;margin:14px 0 0;font-size:.9rem;font-weight:600;line-height:1.4;color:#6d4e5d}
-.vault-status.err{color:#a63d69}
-.vault-foot{margin:18px 0 0;font-family:"Caveat","Segoe Print",cursive;font-size:1.25rem;color:#8a6476}
+.vault input{width:100%;min-height:50px;border:2px solid var(--ink);border-radius:var(--r);background-color:var(--print);padding:11px 14px;font-family:var(--font-display);font-weight:700;font-size:1rem;line-height:1.2;color:var(--ink);text-align:center;outline:none;transition:border-color .2s var(--ease),box-shadow .2s var(--ease);-webkit-appearance:none;appearance:none}
+.vault input::placeholder{color:var(--muted);font-weight:700;opacity:.78}
+.vault input:focus-visible{border-color:var(--focus);box-shadow:0 0 0 3px var(--accent)}
+.vault-btn{min-height:50px;border:2px solid var(--ink);border-radius:var(--r);padding:12px 20px;font-family:var(--font-display);font-weight:800;font-size:1rem;line-height:1.1;color:var(--accent-ink);background-color:var(--accent);box-shadow:4px 4px 0 var(--ink);cursor:pointer;transition:transform .2s var(--ease),background-color .2s var(--ease),box-shadow .2s var(--ease),opacity .2s var(--ease);-webkit-appearance:none;appearance:none}
+.vault-btn:hover{background-color:var(--accent-deep);transform:translate(-1px,-1px);box-shadow:5px 5px 0 var(--ink)}
+.vault-btn:active{transform:translate(3px,3px);box-shadow:none}
+.vault-btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.vault-btn:disabled{opacity:.6;cursor:wait;transform:none;box-shadow:4px 4px 0 var(--ink)}
+.vault-status{min-height:1.5em;margin:14px 0 0;font-size:.9rem;font-weight:600;line-height:1.45;color:var(--ink-2)}
+.vault-status.err{color:var(--accent-ink);background-color:var(--paper-2);padding:6px 8px;border-radius:var(--r)}
+.vault-status.wait{color:var(--muted)}
+.vault-foot{margin:18px 0 0;font-family:var(--font-display);font-weight:700;font-size:.8rem;line-height:1.4;color:var(--muted)}
 .vault-noscript{text-align:center;padding:16px}
-.vault-card.shake{animation:vaultShake .34s ease}
-@keyframes vaultShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+.vault-card.shake{animation:vaultShake .34s var(--ease)}
+@keyframes vaultShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body class="vault-body">
 <main class="vault" id="vault" aria-labelledby="vaultTitle">
   <div class="vault-card">
+    <div class="vault-top" aria-hidden="true"><span>for humi ♡</span><span>private · 143</span></div>
     <div class="vault-heart" aria-hidden="true">♡</div>
-    <p class="vault-kicker">for humi ♡</p>
-    <h1 class="vault-title" id="vaultTitle">ek chota sa lock 🔒</h1>
-    <p class="vault-sub">ye page sirf aapke liye h. password daalo na, phir andar aao hehe 🫂</p>
+    <p class="vault-kicker">ek chota sa locked corner</p>
+    <h1 class="vault-title" id="vaultTitle">password daalo na</h1>
+    <p class="vault-sub">ye page sirf humi k liye h. password daalo, phir andar aao. no rush. 🫂</p>
     <form id="vaultForm" novalidate>
       <label class="sr-only" for="vaultPass">password</label>
       <input id="vaultPass" name="pass" type="text" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="password yha likho..." required aria-describedby="vaultStatus">
-      <button class="vault-btn" id="vaultBtn" type="submit">kholo 🫂</button>
+      <button class="vault-btn" id="vaultBtn" type="submit">kholo ♡</button>
     </form>
     <p class="vault-status" id="vaultStatus" role="status" aria-live="polite"></p>
-    <p class="vault-foot">bas humi k lie, by adi ♡</p>
+    <p class="vault-foot">bas humi k liye, by adi ♡</p>
   </div>
 </main>
-<noscript><p class="vault-foot vault-noscript">javascript on karke kholo na 🫂</p></noscript>
-<script id="vault-meta" type="application/json">{"v":1,"iter":310000,"salt":"kDc3JuF0+gBW+HfYJtMLjQ==","iv":"7ycru+DZD4gE7yr/","file":"for-humi.bin"}</script>
+<noscript><p class="vault-foot vault-noscript">javascript on kr k kholo na 🫂</p></noscript>
+<script id="vault-meta" type="application/json">{"v":1,"iter":310000,"salt":"EB1THQz7DTnU9o3YBR4niw==","iv":"EQTnsZgG1Z47zHd8","file":"for-humi.bin"}</script>
 <script>
 (function(){
   'use strict';
@@ -118,13 +139,13 @@ body{margin:0;font-family:"Quicksand","Segoe UI",system-ui,-apple-system,sans-se
   form.addEventListener('submit', function(ev){
     ev.preventDefault();
     var pass = normPass(input.value || '');
-    if (!pass){ setStatus('pehle password toh likho hehe 🫂', 'err'); try { input.focus(); } catch(e){} return; }
-    if (!meta){ fail('kuch gadbad ho gyi... page reload karke try karo 🫂', false); return; }
+    if (!pass){ setStatus('pehle password likho na hehe', 'err'); try { input.focus(); } catch(e){} return; }
+    if (!meta){ fail('kuch gadbad ho gyi... reload kr k try karo 🫂', false); return; }
     if (!window.crypto || !window.crypto.subtle){
-      fail('ye browser page ko khol nahi payega... Chrome me kholo na 🫂', false); return;
+      fail('ye browser page khol nai paega... chrome s try karo 🫂', false); return;
     }
     btn.disabled = true; input.disabled = true;
-    setStatus('khol rahe h... ek second 🫂', 'wait');
+    setStatus('lock khul rha h... ek sec 🫂', 'wait');
     var enc = new TextEncoder();
     window.crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveKey']).then(function(base){
       return window.crypto.subtle.deriveKey(
@@ -140,11 +161,11 @@ body{margin:0;font-family:"Quicksand","Segoe UI",system-ui,-apple-system,sans-se
       });
     }).then(function(plain){
       try { render(plain); }
-      catch(e){ fail('page khul nahi paya... reload karke try karo 🫂', false); }
+      catch(e){ fail('page khul nai paya... reload kr k try karo 🫂', false); }
     }).catch(function(err){
       var name = err && err.name ? err.name : '';
-      if (name === 'OperationError' || name === 'DataError') fail('hmm... ye password sahi ni h. dobara try karo 🫂', true);
-      else fail('internet check karke dobara try karo 🫂', true);
+      if (name === 'OperationError' || name === 'DataError') fail('hmm... ye password sahi nai h. dobara try karo 🫂', true);
+      else fail('net check kr k dobara try karo 🫂', true);
     });
   });
 })();
