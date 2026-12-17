@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Last Train — Animated Reel</title>
+<style>
+  :root {
+    --bg: #0b0d12;
+    --panel: #141821;
+    --text: #f3f1ec;
+    --muted: #a8aab3;
+    --accent: #f2c6a6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #050608; color: var(--text); font-family: "Georgia", "Times New Roman", serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 14px; gap: 12px; }
+  .wrap { width: min(100%, 420px); display: flex; flex-direction: column; gap: 10px; }
+  .stage-shell {
+    width: 100%; aspect-ratio: 9 / 16; background: #000; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45); position: relative;
+  }
+  canvas { width: 100%; height: 100%; display: block; background: #0b0d12; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    appearance: none; border: 1px solid #2a3140; background: #171c27; color: var(--text);
+    padding: 12px 14px; border-radius: 12px; font-size: 14px; font-family: system-ui, -apple-system, sans-serif;
+    cursor: pointer; flex: 1; min-width: 120px;
+  }
+  button.primary { background: #f2c6a6; color: #1a1410; border-color: #f2c6a6; font-weight: 700; }
+  button:active { transform: translateY(1px); }
+  button[disabled] { opacity: .55; cursor: default; transform: none; }
+  .meta { font-family: system-ui, -apple-system, sans-serif; font-size: 12px; color: var(--muted); line-height: 1.5; padding: 0 2px; }
+  .meta strong { color: #ddd7cf; }
+  .status { font-family: system-ui, -apple-system, sans-serif; font-size: 12px; color: #d7c9b8; min-height: 18px; padding: 0 2px; }
+  a.dl { color: #f2c6a6; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="stage-shell">
+      <canvas id="c" width="1080" height="1920"></canvas>
+    </div>
+    <div class="controls">
+      <button id="playBtn" class="primary">▶ Play</button>
+      <button id="restartBtn">↺ Restart</button>
+      <button id="exportBtn">● Export video</button>
+    </div>
+    <div class="status" id="status">Ready. Tap Play to watch the story.</div>
+    <div class="meta">
+      <strong>The Last Train</strong> · 1080×1920 · 30fps · AI voice + synced subtitles.
+      <br/>Tip: use <strong>Export video</strong> to save a WebM recording (works best in Chrome/Edge). On Android, you can also screen-record while playing full-screen.
+    </div>
+  </div>
+
+  <audio id="vo" src="vo.mp3" preload="auto" playsinline></audio>
+
+<script>
+(() => {
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const W = 1080, H = 1920;
+  const vo = document.getElementById('vo');
+  const playBtn = document.getElementById('playBtn');
+  const restartBtn = document.getElementById('restartBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const statusEl = document.getElementById('status');
+
+  // --- Timeline / cues (seconds, relative to audio start) ---
+  // Audio VO ends ~37s. We add a cliffhanger tail to 42s.
+  const TOTAL = 42.0;
+  const CLIFFHANGER_START = 37.2; // when "I turned around—" appears
+  const CUT_TO_BLACK = 40.2;
+
+  const cues = [
+    { start: 0.10, end: 7.82, text: "I kept his umbrella for 1,847 days…\nbecause he promised he'd come back for it." },
+    { start: 7.77, end: 15.01, text: "On that last-train night, he laughed,\nsqueezed my hand, and swore the next storm was ours." },
+    { start: 15.01, end: 17.18, text: "But the trains kept leaving." },
+    { start: 17.18, end: 23.08, text: "I moved cities, changed my number…\nand slowly learned to smile without searching for him." },
+    { start: 23.08, end: 25.72, text: "Tonight, the rain felt gentle." },
+    { start: 25.72, end: 31.67, text: "I left the umbrella on an empty bench,\nand for the first time, I walked away lighter." },
+    { start: 31.67, end: 36.98, text: "Then, a voice behind me said my name…\nsoft, familiar, impossible." },
+    { start: CLIFFHANGER_START, end: CUT_TO_BLACK, text: "I turned around—" }
+  ];
+
+  // --- Utility ---
+  const clamp = (v,a,b) => Math.max(a, Math.min(b,v));
+  const lerp = (a,b,t) => a + (b-a)*t;
+  const smooth = (t) => t*t*(3-2*t);
+  const easeOut = (t) => 1 - Math.pow(1-t, 3);
+  const easeInOut = (t) => t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t+2,3)/2;
+
+  function seeded(n){
+    // deterministic pseudo-random for stable particles
+    const x = Math.sin(n*127.1 + 311.7) * 43758.5453123;
+    return x - Math.floor(x);
+  }
+
+  // Precompute rain drops
+  const rain = Array.from({length: 180}, (_,i) => ({
+    x: seeded(i)*W,
+    y: seeded(i+1000)*H,
+    len: 18 + seeded(i+2000)*28,
+    speed: 900 + seeded(i+3000)*700,
+    drift: -60 - seeded(i+4000)*80,
+    a: 0.08 + seeded(i+5000)*0.16
+  }));
+
+  const stars = Array.from({length: 70}, (_,i) => ({
+    x: seeded(i+9000)*W,
+    y: seeded(i+9100)*H*0.45,
+    r: 0.8 + seeded(i+9200)*2.2,
+    p: seeded(i+9300)*Math.PI*2
+  }));
+
+  // --- State ---
+  let playing = false;
+  let finished = false;
+  let t0 = null;        // performance time when started
+  let pauseOffset = 0;  // seconds into timeline
+  let raf = null;
+  let exporting = false;
+  let mediaRecorder = null;
+  let recordedChunks = [];
+
+  function timelineTime(){
+    // When audio is playing, sync to it. Before audio starts / after ends, use clock.
+    if (!vo.paused && !vo.ended && vo.currentTime > 0) {
+      return vo.currentTime;
+    }
+    return pauseOffset;
+  }
+
+  // --- Drawing helpers ---
+  function clear(){
+    ctx.clearRect(0,0,W,H);
+  }
+
+  function bgGradient(top, mid, bot){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, top);
+    g.addColorStop(0.55, mid);
+    g.addColorStop(1, bot);
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  function drawStars(time, alpha=1){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    for(const s of stars){
+      const tw = 0.5 + 0.5*Math.sin(time*0.8 + s.p);
+      ctx.fillStyle = `rgba(255,245,230,${0.25 + tw*0.55})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawRain(time, intensity=1, wind=1){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(190, 210, 235, 1)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for(const d of rain){
+      const y = (d.y + time * d.speed) % (H + 60) - 30;
+      const x = (d.x + time * d.drift * wind + 40*Math.sin(time*0.2)) % (W + 40);
+      const xx = ((x % (W+40)) + (W+40)) % (W+40) - 20;
+      ctx.globalAlpha = d.a * intensity;
+      ctx.beginPath();
+      ctx.moveTo(xx, y);
+      ctx.lineTo(xx + d.drift*0.03*wind, y + d.len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGround(y, color){
+    const g = ctx.createLinearGradient(0,y,0,H);
+    g.addColorStop(0, color);
+    g.addColorStop(1, '#07080b');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,y,W,H-y);
+  }
+
+  function drawGlow(x,y,r, color, alpha){
+    const g = ctx.createRadialGradient(x,y,0,x,y,r);
+    g.addColorStop(0, color.replace('ALPHA', String(alpha)));
+    g.addColorStop(1, color.replace('ALPHA', '0'));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+
+  function drawVignette(strength=0.55){
+    const g = ctx.createRadialGradient(W*0.5, H*0.45, W*0.2, W*0.5, H*0.55, W*0.95);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, `rgba(0,0,0,${strength})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  function drawFilmGrain(time){
+    // subtle grain using tiny random dots (deterministic per frame bucket)
+    const bucket = Math.floor(time*12);
+    ctx.save();
+    ctx.globalAlpha = 0.06;
+    ctx.fillStyle = '#fff';
+    for(let i=0;i<120;i++){
+      const x = seeded(bucket*1000+i)*W;
+      const y = seeded(bucket*2000+i)*H;
+      ctx.fillRect(x,y,2,2);
+    }
+    ctx.restore();
+  }
+
+  function drawTitleCard(time, localT){
+    // small title at top
+    const a = clamp(localT/1.2,0,1) * clamp((7.5-localT)/1.0,0,1);
+    ctx.save();
+    ctx.globalAlpha = 0.55 * a;
+    ctx.fillStyle = '#f2e8dc';
+    ctx.font = '500 30px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('THE LAST TRAIN', W/2, 170);
+    ctx.globalAlpha = 0.25 * a;
+    ctx.fillRect(W/2-60, 195, 120, 2);
+    ctx.restore();
+  }
+  function drawBench(x, y, scale=1, alpha=1, color='#1a1d24'){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y);
+    ctx.scale(scale, scale);
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    // back
+    ctx.fillRect(-170,-90,340,16);
+    ctx.fillRect(-170,-55,340,16);
+    // seat
+    ctx.fillRect(-190,-10,380,20);
+    // legs
+    ctx.fillRect(-150,10,18,110);
+    ctx.fillRect(132,10,18,110);
+    ctx.fillRect(-150,60,300,14);
+    // arm
+    ctx.strokeRect(-185,-95,30,120);
+    ctx.strokeRect(155,-95,30,120);
+    ctx.restore();
+  }
+
+  function drawUmbrella(x,y,scale=1,angle=-0.25,alpha=1,accent='#d9b89a'){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y);
+    ctx.rotate(angle);
+    ctx.scale(scale,scale);
+    // canopy
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(-160,0);
+    ctx.quadraticCurveTo(-120,-90,0,-110);
+    ctx.quadraticCurveTo(120,-90,160,0);
+    ctx.closePath();
+    ctx.fill();
+    // scallops shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for(let i=-2;i<=2;i++){
+      ctx.beginPath();
+      ctx.ellipse(i*60, -5, 45, 22, 0, 0, Math.PI);
+      ctx.fill();
+    }
+    // pole
+    ctx.strokeStyle = '#d8d2c8';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0,-100);
+    ctx.lineTo(0,150);
+    ctx.quadraticCurveTo(0,185,-35,175);
+    ctx.stroke();
+    // top
+    ctx.strokeStyle = '#d8d2c8';
+    ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(0,-110); ctx.lineTo(0,-128); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPersonSilhouette(x,y,scale=1,alpha=1,color='#0d0f14',pose='stand'){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y);
+    ctx.scale(scale,scale);
+    ctx.fillStyle = color;
+    // head
+    ctx.beginPath(); ctx.arc(0,-210,42,0,Math.PI*2); ctx.fill();
+    // body
+    ctx.beginPath();
+    ctx.moveTo(-45,-165);
+    ctx.quadraticCurveTo(-70,-60,-55,40);
+    ctx.lineTo(55,40);
+    ctx.quadraticCurveTo(70,-60,45,-165);
+    ctx.closePath();
+    ctx.fill();
+    if(pose==='stand'){
+      // legs
+      ctx.fillRect(-38,30,28,170);
+      ctx.fillRect(10,30,28,170);
+      // arm slight
+      ctx.save(); ctx.rotate(0.18); ctx.fillRect(30,-120,22,120); ctx.restore();
+      ctx.save(); ctx.rotate(-0.08); ctx.fillRect(-52,-120,22,110); ctx.restore();
+    } else if(pose==='sit'){
+      ctx.fillRect(-50,30,34,90); // thigh
+      ctx.fillRect(10,30,34,90);
+      ctx.fillRect(-55,110,34,90); // lower
+      ctx.fillRect(15,110,34,90);
+      ctx.save(); ctx.rotate(-0.15); ctx.fillRect(-52,-120,22,110); ctx.restore();
+      ctx.save(); ctx.rotate(0.35); ctx.fillRect(30,-120,22,110); ctx.restore();
+    } else if(pose==='walk'){
+      ctx.save(); ctx.rotate(0.22); ctx.fillRect(-30,30,26,160); ctx.restore();
+      ctx.save(); ctx.rotate(-0.25); ctx.fillRect(8,30,26,160); ctx.restore();
+      ctx.save(); ctx.rotate(-0.35); ctx.fillRect(-52,-120,20,110); ctx.restore();
+      ctx.save(); ctx.rotate(0.35); ctx.fillRect(32,-120,20,110); ctx.restore();
+    } else if(pose==='turn'){
+      // slight turn / shoulder
+      ctx.beginPath(); ctx.arc(10,-210,42,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.rotate(-0.12); ctx.fillRect(-28,30,26,165); ctx.restore();
+      ctx.save(); ctx.rotate(0.08); ctx.fillRect(12,30,26,165); ctx.restore();
+      ctx.save(); ctx.rotate(-0.5); ctx.fillRect(-55,-130,20,100); ctx.restore();
+      ctx.save(); ctx.rotate(0.15); ctx.fillRect(30,-120,20,110); ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawCouple(x,y,scale,alpha){
+    // two silhouettes close, under one umbrella
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    drawPersonSilhouette(x-55, y, scale, 1, '#12141a', 'stand');
+    drawPersonSilhouette(x+45, y+10, scale*0.98, 1, '#15171d', 'stand');
+    // holding hands hint
+    ctx.strokeStyle = '#12141a'; ctx.lineWidth = 14*scale; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x-10, y-40*scale); ctx.lineTo(x+10, y-30*scale); ctx.stroke();
+    drawUmbrella(x, y-250*scale, 1.35*scale, -0.08, 1, '#d7b79b');
+    ctx.restore();
+  }
+
+  function drawTrain(x,y,scale,alpha){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y); ctx.scale(scale,scale);
+    // body
+    ctx.fillStyle = '#1b2230';
+    roundRect(-520,-140,1040,200,26,true,false);
+    // windows
+    for(let i=0;i<5;i++){
+      const wx = -420 + i*190;
+      const g = ctx.createLinearGradient(0,-100,0,-20);
+      g.addColorStop(0,'#f7e7b0'); g.addColorStop(1,'#f0b36d');
+      ctx.fillStyle = g;
+      roundRect(wx,-95,120,90,10,true,false);
+    }
+    // undercarriage
+    ctx.fillStyle = '#10141b';
+    ctx.fillRect(-480,50,960,30);
+    // light
+    const glow = ctx.createRadialGradient(520,20,10,520,20,180);
+    glow.addColorStop(0,'rgba(255,230,170,0.9)');
+    glow.addColorStop(1,'rgba(255,230,170,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(420,-160,260,260);
+    ctx.fillStyle = '#ffe9a8';
+    roundRect(500,-10,40,50,8,true,false);
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r,fill,stroke){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+    if(fill) ctx.fill();
+    if(stroke) ctx.stroke();
+  }
+
+  function drawPhone(x,y,scale,alpha,glow=true){
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x,y); ctx.scale(scale,scale);
+    if(glow){
+      const g = ctx.createRadialGradient(0,0,10,0,0,220);
+      g.addColorStop(0,'rgba(160,200,255,0.25)');
+      g.addColorStop(1,'rgba(160,200,255,0)');
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,0,220,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = '#10141a';
+    roundRect(-90,-170,180,340,28,true,false);
+    ctx.fillStyle = '#1a2230';
+    roundRect(-78,-150,156,300,18,true,false);
+    // message
+    ctx.fillStyle = '#243149';
+    roundRect(-60,-70,120,44,12,true,false);
+    ctx.fillStyle = '#9fb4d6';
+    ctx.fillRect(-45,-55,70,6);
+    ctx.fillRect(-45,-40,45,6);
+    ctx.restore();
+  }
+
+  function drawCalendar(x,y,scale,alpha){
+    ctx.save(); ctx.globalAlpha=alpha; ctx.translate(x,y); ctx.scale(scale,scale);
+    ctx.fillStyle = '#efe8dc'; roundRect(-140,-120,280,240,16,true,false);
+    ctx.fillStyle = '#c86a5a'; roundRect(-140,-120,280,70,16,true,false);
+    ctx.fillStyle = '#fff'; ctx.font='700 34px system-ui, sans-serif'; ctx.textAlign='center';
+    ctx.fillText('DAY 1,847',0,-70);
+    ctx.fillStyle = '#b7b1a8';
+    for(let r=0;r<3;r++) for(let c=0;c<5;c++) ctx.fillRect(-100+c*42,-20+r*42,26,26);
+    // cross off
+    ctx.strokeStyle = '#c86a5a'; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(-105,-25); ctx.lineTo(110,110); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawRainWindowOverlay(time, intensity=0.3){
+    // droplets on "glass"
+    ctx.save();
+    ctx.globalAlpha = intensity;
+    ctx.fillStyle = 'rgba(210,225,240,0.35)';
+    for(let i=0;i<40;i++){
+      const x = seeded(i+7000)*W;
+      const y = ((seeded(i+8000)*H + time*40) % H);
+      ctx.beginPath(); ctx.ellipse(x,y,3,6,0.2,0,Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawSubtitle(text, alpha=1){
+    if(!text) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const lines = String(text).split('\n');
+    const fontSize = lines.some(l => l.length > 34) ? 52 : 58;
+    const lineH = fontSize * 1.35;
+    const totalH = lines.length * lineH;
+    const yBase = H * 0.74 - totalH/2;
+
+    ctx.font = `600 ${fontSize}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+    // measure for backdrop
+    let maxW = 0;
+    for(const l of lines){ maxW = Math.max(maxW, ctx.measureText(l).width); }
+    const padX = 44, padY = 34;
+    const boxW = Math.min(W - 160, maxW + padX*2);
+    const boxH = totalH + padY*2;
+    const boxX = (W - boxW)/2;
+    const boxY = yBase - padY + lineH/2 - fontSize*0.35;
+
+    // backdrop
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    roundRect(boxX, boxY, boxW, boxH, 22, true, false);
+
+    // text
+    ctx.fillStyle = '#f6f2ec';
+    ctx.shadowColor = 'rgba(0,0,0,0.55)';
+    ctx.shadowBlur = 14;
+    ctx.shadowOffsetY = 2;
+    lines.forEach((line, i) => {
+      const y = yBase + i*lineH + lineH/2;
+      ctx.fillText(line, W/2, y);
+    });
+    ctx.restore();
+  }
+
+  function getSubtitle(t){
+    for(const c of cues){
+      if(t >= c.start && t <= c.end) return c.text;
+    }
+    return '';
+  }
+
+  function sceneUmbrellaDays(t){
+    // 0 - 7.8
+    const local = t;
+    const p = clamp(local/2.5,0,1);
+    bgGradient('#1a1d24','#12151b','#090a0d');
+    drawStars(t, 0.25);
+    // window glow
+    drawGlow(W*0.72, H*0.38, 420, 'rgba(255,210,150,ALPHA)', 0.22);
+    drawGlow(W*0.72, H*0.38, 180, 'rgba(255,225,180,ALPHA)', 0.25);
+    // floor
+    drawGround(H*0.72, '#121318');
+
+    // hanging calendar/date hint
+    drawCalendar(W*0.28, H*0.30, 0.95, 0.9 * smooth(p));
+
+    // door frame
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = '#2a2f39';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(W*0.56, H*0.22, W*0.28, H*0.52);
+    // window panes
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(W*0.70, H*0.22); ctx.lineTo(W*0.70, H*0.74);
+    ctx.moveTo(W*0.56, H*0.45); ctx.lineTo(W*0.84, H*0.45);
+    ctx.stroke();
+    ctx.restore();
+
+    // umbrella leaning
+    const bob = Math.sin(t*0.8)*3;
+    drawUmbrella(W*0.68, H*0.62 + bob, 1.55, -0.35, 1, '#cfa98a');
+
+    // small tag
+    ctx.save();
+    ctx.globalAlpha = 0.7 * smooth(p);
+    ctx.fillStyle = '#efe6d8';
+    ctx.font = 'italic 34px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('1,847 days', W*0.28, H*0.46);
+    ctx.restore();
+
+    drawRainWindowOverlay(t, 0.35);
+    drawRain(t, 0.45, 0.6);
+    drawVignette(0.55);
+    drawTitleCard(t, local);
+    drawFilmGrain(t);
+  }
+
+  function sceneLastTrain(t){
+    // 7.8 - 15.0
+    const local = t - 7.8;
+    const p = clamp(local/1.2,0,1);
+    bgGradient('#1a2233','#141a24','#090b10');
+    drawStars(t, 0.35);
+    // platform light
+    drawGlow(W*0.5, H*0.28, 420, 'rgba(255,220,150,ALPHA)', 0.18);
+    drawGround(H*0.68, '#12141a');
+    // platform edge
+    ctx.fillStyle = '#2a2e36'; ctx.fillRect(0,H*0.68,W,16);
+    ctx.fillStyle = '#a89a7a'; ctx.fillRect(0,H*0.68,W,4);
+
+    // train moving across
+    const trainX = lerp(W+700, -900, clamp(local/3.2,0,1));
+    drawTrain(trainX, H*0.52, 1.0, 0.95);
+
+    // couple
+    const bob = Math.sin(t*1.2)*2;
+    drawCouple(W*0.5, H*0.78 + bob, 0.9, smooth(p));
+
+    // rain heavier
+    drawRain(t, 0.75, 1);
+    drawVignette(0.5);
+    // caption hint subtle
+    ctx.save();
+    ctx.globalAlpha = 0.18 * smooth(p);
+    ctx.fillStyle = '#f2e8dc';
+    ctx.font = '500 30px Georgia, serif';
+    ctx.textAlign='center';
+    ctx.fillText('the last train', W*0.5, 210);
+    ctx.restore();
+    drawFilmGrain(t);
+  }
+
+  function sceneMontage(t){
+    // 15.0 - 23.1
+    const local = t - 15.0;
+    bgGradient('#141821','#10131a','#08090c');
+    drawStars(t, 0.2);
+    drawGround(H*0.72, '#101216');
+
+    // split into 3 beats
+    if(local < 2.2){
+      // trains keep leaving
+      const p = clamp(local/0.6,0,1);
+      ctx.save(); ctx.globalAlpha = smooth(p);
+      ctx.fillStyle = '#d9d2c8';
+      ctx.font = '700 44px system-ui, sans-serif';
+      ctx.textAlign='center';
+      ctx.fillText('DEPARTED', W*0.5, H*0.28);
+      ctx.restore();
+      drawTrain(lerp(W+700, -900, clamp(local/2.0,0,1)), H*0.52, 0.9, 0.75);
+      drawPersonSilhouette(W*0.5, H*0.78, 0.85, 0.9, '#101218', 'stand');
+    } else if(local < 5.0){
+      // moved cities / changed number
+      const p = clamp((local-2.2)/0.5,0,1);
+      const q = clamp((local-2.2)/2.6,0,1);
+      // city skyline
+      ctx.save(); ctx.globalAlpha = 0.9*smooth(p);
+      ctx.fillStyle = '#171b24';
+      const buildings = [80,160,120,220,140,260,110,180,150,200];
+      let bx = 40;
+      for(let i=0;i<buildings.length;i++){
+        const bw = 90; const bh = buildings[i]*2.2;
+        ctx.fillRect(bx, H*0.72-bh, bw, bh);
+        // windows
+        ctx.fillStyle = 'rgba(255,226,170,0.18)';
+        for(let wy=H*0.72-bh+20; wy<H*0.72-20; wy+=36){
+          if(seeded(i*20+wy) > 0.4) ctx.fillRect(bx+18, wy, 16, 18);
+          if(seeded(i*30+wy) > 0.5) ctx.fillRect(bx+52, wy, 16, 18);
+        }
+        ctx.fillStyle = '#171b24';
+        bx += bw+10;
+      }
+      ctx.restore();
+      // phone
+      const phoneY = lerp(H*0.55, H*0.50, Math.sin(q*Math.PI)*0.2);
+      drawPhone(W*0.72, phoneY, 1.1, 0.9*smooth(p), true);
+      // "number changed" hint
+      ctx.save();
+      ctx.globalAlpha = 0.45*smooth(p);
+      ctx.fillStyle = '#b9c7dc'; ctx.font='500 28px system-ui, sans-serif'; ctx.textAlign='center';
+      ctx.fillText('new number', W*0.72, phoneY+210);
+      ctx.restore();
+      drawPersonSilhouette(W*0.32, H*0.80, 0.8, 0.85, '#101218', 'walk');
+    } else {
+      // learned to smile without searching
+      const p = clamp((local-5.0)/0.6,0,1);
+      drawGlow(W*0.5,H*0.45,380,'rgba(255,200,150,ALPHA)',0.12);
+      drawPersonSilhouette(W*0.5, H*0.80, 0.9, 0.95, '#12151b', 'stand');
+      // a small smile arc (minimal)
+      ctx.save();
+      ctx.globalAlpha = 0.35 * smooth(p);
+      ctx.strokeStyle = '#f2d8c2';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(W*0.5, H*0.80-205*0.9, 16, 0.15*Math.PI, 0.85*Math.PI);
+      ctx.stroke();
+      ctx.restore();
+      // empty space where phone used to be
+      ctx.save();
+      ctx.globalAlpha = 0.12 * smooth(p);
+      ctx.strokeStyle = '#9fb4d6'; ctx.lineWidth=3;
+      roundRect(W*0.68-60,H*0.42-110,120,220,18,false,true);
+      ctx.restore();
+    }
+    drawRain(t, 0.25, 0.5);
+    drawVignette(0.55);
+    drawFilmGrain(t);
+  }
+  function sceneLetGo(t){
+    // 23.1 - 31.7
+    const local = t - 23.1;
+    const p = clamp(local/1.0,0,1);
+    // gentler, warmer rain
+    bgGradient('#202733','#151a22','#0a0c10');
+    drawStars(t, 0.12);
+    drawGlow(W*0.35,H*0.35,420,'rgba(255,210,160,ALPHA)',0.16);
+    drawGround(H*0.74, '#13161c');
+
+    // bench
+    drawBench(W*0.52, H*0.74, 1.1, 0.95, '#1a1f28');
+
+    // person walks away to the right / leaves umbrella
+    const walkP = clamp((local-1.5)/4.5,0,1);
+    const personX = lerp(W*0.48, W*0.72, easeInOut(walkP));
+    const pose = walkP < 0.05 ? 'sit' : (walkP > 0.95 ? 'stand' : 'walk');
+    const personY = H*0.80;
+    if(pose === 'sit'){
+      drawPersonSilhouette(W*0.42, personY, 0.92, 0.95, '#14171d', 'sit');
+    } else {
+      drawPersonSilhouette(personX, personY, 0.9, 0.95, '#14171d', pose);
+    }
+
+    // umbrella left on bench
+    const umbAlpha = 1;
+    drawUmbrella(W*0.58, H*0.66, 1.0, -0.55, umbAlpha, '#cfa98a');
+
+    // gentle rain easing off
+    const rainI = lerp(0.55, 0.18, clamp(local/6.0,0,1));
+    drawRain(t, rainI, 0.7);
+
+    // small "lighter" glow
+    if(local > 3.5){
+      const gA = clamp((local-3.5)/2.0,0,1) * 0.18;
+      drawGlow(personX, H*0.55, 260, 'rgba(255,230,200,ALPHA)', gA);
+    }
+
+    drawVignette(0.45);
+    drawFilmGrain(t);
+  }
+
+  function sceneCliffhanger(t){
+    // 31.7 - 42.0
+    const local = t - 31.7;
+    bgGradient('#1b202a','#12151b','#08090c');
+    drawStars(t, 0.10);
+    drawGround(H*0.74, '#12141a');
+    drawGlow(W*0.38,H*0.42,380,'rgba(255,210,160,ALPHA)',0.10);
+    drawBench(W*0.42, H*0.74, 1.1, 0.9, '#1a1f28');
+    drawUmbrella(W*0.48, H*0.66, 1.0, -0.55, 0.9, '#cfa98a');
+
+    // person frozen, then starts to turn
+    const turnP = clamp((t - (CLIFFHANGER_START - 0.5)) / 2.2, 0, 1);
+    const px = W*0.68;
+    const py = H*0.80;
+    if(turnP < 0.2){
+      drawPersonSilhouette(px, py, 0.92, 0.95, '#14171d', 'stand');
+    } else {
+      // turning: shift and rotate whole figure slightly
+      ctx.save();
+      const rot = lerp(0, -0.12, easeInOut((turnP-0.2)/0.8));
+      ctx.translate(px, py);
+      ctx.rotate(rot);
+      ctx.translate(-px, -py);
+      drawPersonSilhouette(px, py, 0.92, 0.95, '#14171d', 'turn');
+      ctx.restore();
+    }
+
+    // name whisper visual ripple
+    if(local > 0.2 && local < 3.5){
+      const rp = (local-0.2)/3.3;
+      ctx.save();
+      ctx.globalAlpha = (1-rp)*0.18;
+      ctx.strokeStyle = '#f2dcc8';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(W*0.52, H*0.48, 40 + rp*220, 0, Math.PI*2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(W*0.52, H*0.48, 20 + rp*140, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+
+    // rain almost gone, just a few drops
+    drawRain(t, 0.12, 0.5);
+
+    // tension build: slight zoom near end
+    drawVignette(0.55);
+    drawFilmGrain(t);
+
+    // cut to black
+    if(t >= CUT_TO_BLACK){
+      const k = clamp((t - CUT_TO_BLACK)/0.25, 0, 1);
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0,0,W,H);
+      ctx.restore();
+    }
+  }
+
+  function renderFrame(t){
+    clear();
+    // background base
+    bgGradient('#0f1218','#0d1016','#08090c');
+
+    if(t < 7.8) sceneUmbrellaDays(t);
+    else if(t < 15.0) sceneLastTrain(t);
+    else if(t < 23.1) sceneMontage(t);
+    else if(t < 31.7) sceneLetGo(t);
+    else sceneCliffhanger(t);
+
+    // subtitle (skip during black)
+    if(t < CUT_TO_BLACK - 0.05){
+      const sub = getSubtitle(t);
+      if(sub){
+        // fade in/out a touch
+        const cue = cues.find(c => t >= c.start && t <= c.end);
+        let a = 1;
+        if(cue){
+          const fi = clamp((t - cue.start)/0.18, 0, 1);
+          const fo = clamp((cue.end - t)/0.18, 0, 1);
+          a = Math.min(fi, fo);
+        }
+        drawSubtitle(sub, a);
+      }
+    }
+
+    // tiny watermark-safe top/bottom breathing room (no actual watermark) - nothing drawn
+  }
+  // --- Playback control ---
+  function stopRaf(){
+    if(raf){ cancelAnimationFrame(raf); raf = null; }
+  }
+
+  function setStatus(msg){ statusEl.textContent = msg; }
+
+  function endPlayback(){
+    playing = false;
+    finished = true;
+    pauseOffset = TOTAL;
+    playBtn.textContent = '▶ Play again';
+    setStatus('Finished. You can Replay or Export the video.');
+    stopRaf();
+    renderFrame(TOTAL);
+    if(exporting) stopExport();
+  }
+
+  function tick(){
+    if(!playing) return;
+    // sync to audio if available
+    if(!vo.paused && !vo.ended){
+      pauseOffset = vo.currentTime;
+    } else if (playing) {
+      // before audio starts or after it ends, advance by clock
+      const now = performance.now();
+      const dt = (now - t0) / 1000;
+      t0 = now;
+      pauseOffset += dt;
+    }
+
+    const t = clamp(pauseOffset, 0, TOTAL);
+    renderFrame(t);
+
+    if(t >= TOTAL){
+      endPlayback();
+      return;
+    }
+    raf = requestAnimationFrame(tick);
+  }
+
+  async function play(){
+    if(playing) return;
+    if(finished || pauseOffset >= TOTAL){ pauseOffset = 0; finished = false; try { vo.currentTime = 0; } catch(e){} }
+    playing = true;
+    playBtn.textContent = '⏸ Pause';
+    setStatus('Playing…');
+    t0 = performance.now();
+    // start audio (may fail if not user-gesture, but button is gesture)
+    try {
+      const dur = isFinite(vo.duration) ? vo.duration : 999;
+      if (pauseOffset < dur - 0.1) {
+        vo.currentTime = Math.max(0, pauseOffset);
+        await vo.play();
+      } else {
+        // past audio end (cliffhanger tail) — visuals run on clock
+        try { vo.pause(); } catch(e){}
+      }
+    } catch(e) {
+      // continue silently; visuals still play on clock
+      console.warn('Audio play failed:', e);
+      setStatus('Playing (audio could not start — tap Play again).');
+    }
+    stopRaf();
+    raf = requestAnimationFrame(tick);
+  }
+
+  function pause(){
+    if(!playing) return;
+    playing = false;
+    pauseOffset = timelineTime();
+    try { vo.pause(); } catch(e){}
+    playBtn.textContent = '▶ Play';
+    setStatus('Paused.');
+    stopRaf();
+    renderFrame(pauseOffset);
+  }
+
+  function restart(){
+    const wasExporting = exporting;
+    if(wasExporting) stopExport();
+    pause();
+    pauseOffset = 0; finished = false;
+    try { vo.currentTime = 0; } catch(e){}
+    renderFrame(0);
+    playBtn.textContent = '▶ Play';
+    setStatus('Restarted. Tap Play to watch.');
+  }
+
+  playBtn.addEventListener('click', () => { if(playing) pause(); else play(); });
+  restartBtn.addEventListener('click', restart);
+
+  // When audio ends naturally, let the tail run to cliffhanger
+  vo.addEventListener('ended', () => {
+    // keep playing visuals until TOTAL
+    if(playing){
+      t0 = performance.now();
+      // pauseOffset will be advanced by clock in tick()
+    }
+  });
+
+  // --- Export (canvas + audio) ---
+  function pickMime(){
+    const candidates = [
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    for(const m of candidates){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+    }
+    return '';
+  }
+
+  async function startExport(){
+    if(exporting) return;
+    const mime = pickMime();
+    if(!mime || !canvas.captureStream){
+      setStatus('Export not supported in this browser. Tip: play full-screen and screen-record.');
+      return;
+    }
+    exporting = true;
+    exportBtn.textContent = '■ Stop export';
+    recordedChunks = [];
+
+    // restart from beginning for a clean capture
+    restart();
+    await new Promise(r => setTimeout(r, 150));
+
+    const canvasStream = canvas.captureStream(30);
+    let combined = canvasStream;
+
+    // try to include audio
+    try {
+      const audioStream = vo.captureStream ? vo.captureStream() : (vo.mozCaptureStream ? vo.mozCaptureStream() : null);
+      if(audioStream && audioStream.getAudioTracks().length){
+        combined = new MediaStream([
+          ...canvasStream.getVideoTracks(),
+          ...audioStream.getAudioTracks()
+        ]);
+      }
+    } catch(e) {
+      console.warn('Audio capture not available, exporting video-only:', e);
+    }
+
+    try {
+      mediaRecorder = new MediaRecorder(combined, { mimeType: mime, videoBitsPerSecond: 5000000 });
+    } catch(e) {
+      console.warn('MediaRecorder failed:', e);
+      exporting = false;
+      exportBtn.textContent = '● Export video';
+      setStatus('Export failed to start. Try screen-recording instead.');
+      return;
+    }
+
+    mediaRecorder.ondataavailable = (e) => { if(e.data && e.data.size) recordedChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(recordedChunks, {type: mime});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'the-last-train-reel.webm';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setStatus('Export saved as the-last-train-reel.webm. (If you need MP4, I can convert it.)');
+      setTimeout(()=>URL.revokeObjectURL(url), 10000);
+    };
+
+    mediaRecorder.start(200);
+    setStatus('Recording… exporting will auto-save when the story ends.');
+    await play();
+  }
+
+  function stopExport(){
+    if(!exporting) return;
+    exporting = false;
+    exportBtn.textContent = '● Export video';
+    try {
+      if(mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
+    } catch(e) { console.warn(e); }
+  }
+
+  exportBtn.addEventListener('click', async () => {
+    if(exporting){ stopExport(); pause(); setStatus('Export stopped.'); }
+    else { await startExport(); }
+  });
+
+  // Also stop recorder on natural end
+  const origEnd = endPlayback;
+  // (endPlayback already calls stopExport)
+
+  // initial render
+  renderFrame(0);
+})();
+</script>
+</body>
+</html>
